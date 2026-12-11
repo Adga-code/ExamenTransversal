@@ -34,5 +34,5 @@ public interface ProductosDAO {
     /**
      * Elimina el instrumento con el identificador indicado.
      */
-    void eliminar(int id) throws PersistenciaException;
+    void eliminar(String identificador) throws PersistenciaException;
 }

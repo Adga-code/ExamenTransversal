@@ -19,6 +19,14 @@ public class Figura_Anime extends Productos implements Prestable {
         this.edicionLimitada = edicionLimitada;
     }
 
+    public int getTamanio() {
+        return tamanio;
+    }
+
+    public boolean isEdicionLimitada() {
+        return edicionLimitada;
+    }
+
     public void setTamanio(int tamanio) {
         if (tamanio >= 5 && tamanio <= 50){
             this.tamanio = tamanio;

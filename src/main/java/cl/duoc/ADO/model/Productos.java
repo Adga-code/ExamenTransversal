@@ -16,6 +16,17 @@ public abstract class Productos{
     public static final List<String> ESTADOS_POSIBLES = new ArrayList<>(Arrays.asList(
             "EN VENTA", "PRESTADO", "DEVUELTO"));
 
+    public String getIdentificador() {
+        return identificador;
+    }
+
+    public String getNombre() {
+        return nombre;
+    }
+
+    public String getEmpresa() {
+        return empresa;
+    }
 
     private String identificador;
     private String nombre;

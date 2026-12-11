@@ -14,6 +14,13 @@ public class Manga extends Productos implements Prestable {
     public static final String TIPO = "Manga";
     private static final double COSTO_BASE = 7000;
 
+    public String getIdioma() {
+        return idioma;
+    }
+
+    public boolean isTraducido() {
+        return traducido;
+    }
 
     public static final List<String> IDIOMAS_DISPONIBLES = new ArrayList<>(Arrays.asList(
             "ESPAÑOL NEUTRO", "ESPAÑOL LATINO", "ESPAÑOL ESPAÑA", "INGLES", "ORIGINAL"));

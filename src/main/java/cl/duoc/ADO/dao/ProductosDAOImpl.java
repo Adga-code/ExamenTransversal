@@ -9,143 +9,220 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Types;
 import java.util.ArrayList;
 import java.util.List;
 
 public class ProductosDAOImpl implements ProductosDAO {
 
-        private static final int TIPO_GUITARRA = 1;
-        private static final int TIPO_TECLADO = 2;
+    private static final String SQL_SELECT_ALL =
+            "SELECT p.IDENTIFICADOR, p.NOMBRE, p.ESTADO, e.NOMBRE AS EMPRESA_NOMBRE, " +
+                    "       m.IDIOMA, m.TRADUCIDO, " +
+                    "       f.TAMANIO, f.EDICION_LIMITADA " +
+                    "FROM PRODUCTO p " +
+                    "JOIN EMPRESA e ON p.EMPRESA_ASOCIADA = e.ID " +
+                    "LEFT JOIN MANGA m ON p.IDENTIFICADOR = m.IDENTIFICADOR " +
+                    "LEFT JOIN FIGURA_ANIME f ON p.IDENTIFICADOR = f.IDENTIFICADOR " +
+                    "ORDER BY p.IDENTIFICADOR";
 
-        @Override
-        public List<Productos> obtenerTodos() throws PersistenciaException {
-            List<Productos> lista = new ArrayList<>();
-            // Verifica en tu script SQL que los nombres de columna coincidan exactamente con estos:
-            String sql = "SELECT id, id_tipo, nombre, antiguedad, peso, marca, afinada, disponible_prestamo, incluye_soporte " +
-                    "FROM instrumento ORDER BY id ";
+    private static final String SQL_BUSCAR_EMPRESA_ID =
+            "SELECT ID FROM EMPRESA WHERE UPPER(NOMBRE) = UPPER(?)";
 
-            try (Connection conn = ConexionBD.conectar();
-                 PreparedStatement ps = conn.prepareStatement(sql);
-                 ResultSet rs = ps.executeQuery()) {
+    private static final String SQL_INSERT_PRODUCTO =
+            "INSERT INTO PRODUCTO (IDENTIFICADOR, NOMBRE, ESTADO, EMPRESA_ASOCIADA) VALUES (?, ?, ?, ?)";
 
-                while (rs.next()) {
-                    int tipoId = rs.getInt("id_tipo");
-                    String nombre = rs.getString("nombre");
-                    int antiguedad = rs.getInt("antiguedad");
-                    double peso = rs.getDouble("peso");
+    private static final String SQL_INSERT_MANGA =
+            "INSERT INTO MANGA (IDENTIFICADOR, IDIOMA, TRADUCIDO) VALUES (?, ?, ?)";
 
-                    if (tipoId == TIPO_GUITARRA) {
-                        String marca = rs.getString("marca");
-                        boolean afinada = rs.getInt("afinada") == 1;
-                        boolean disponiblePrestamo = rs.getInt("disponible_prestamo") == 1;
+    private static final String SQL_INSERT_FIGURA =
+            "INSERT INTO FIGURA_ANIME (IDENTIFICADOR, TAMANIO, EDICION_LIMITADA) VALUES (?, ?, ?)";
 
-                        Figura_Anime g = new Figura_Anime(nombre, antiguedad, peso, marca, afinada, disponiblePrestamo);
-                        lista.add(g);
+    private static final String SQL_UPDATE_PRODUCTO =
+            "UPDATE PRODUCTO SET NOMBRE = ?, ESTADO = ?, EMPRESA_ASOCIADA = ? WHERE IDENTIFICADOR = ?";
 
-                    } else if (tipoId == TIPO_TECLADO) {
-                        boolean incluyeSoporte = rs.getInt("incluye_soporte") == 1;
+    private static final String SQL_UPDATE_MANGA =
+            "UPDATE MANGA SET IDIOMA = ?, TRADUCIDO = ? WHERE IDENTIFICADOR = ?";
 
-                        Manga t = new Manga(nombre, antiguedad, peso, incluyeSoporte);
-                        lista.add(t);
+    private static final String SQL_UPDATE_FIGURA =
+            "UPDATE FIGURA_ANIME SET TAMANIO = ?, EDICION_LIMITADA = ? WHERE IDENTIFICADOR = ?";
+
+    private static final String SQL_DELETE_MANGA =
+            "DELETE FROM MANGA WHERE IDENTIFICADOR = ?";
+
+    private static final String SQL_DELETE_FIGURA =
+            "DELETE FROM FIGURA_ANIME WHERE IDENTIFICADOR = ?";
+
+    private static final String SQL_DELETE_PRODUCTO =
+            "DELETE FROM PRODUCTO WHERE IDENTIFICADOR = ?";
+
+    @Override
+    public List<Productos> obtenerTodos() throws PersistenciaException {
+        List<Productos> lista = new ArrayList<>();
+
+        try (Connection con = ConexionBD.conectar();
+             PreparedStatement ps = con.prepareStatement(SQL_SELECT_ALL);
+             ResultSet rs = ps.executeQuery()) {
+
+            while (rs.next()) {
+                String id = rs.getString("IDENTIFICADOR").trim();
+                String nombre = rs.getString("NOMBRE");
+                String estado = rs.getString("ESTADO");
+                String empresa = rs.getString("EMPRESA_NOMBRE");
+
+                Productos producto = null;
+
+                if (rs.getString("IDIOMA") != null) {
+                    String idioma = rs.getString("IDIOMA");
+                    boolean traducido = rs.getBoolean("TRADUCIDO");
+                    producto = new Manga(id, nombre, empresa, idioma, traducido);
+                } else if (rs.getObject("TAMANIO") != null) {
+                    int tamanio = rs.getInt("TAMANIO");
+                    boolean edicionLimitada = rs.getBoolean("EDICION_LIMITADA");
+                    producto = new Figura_Anime(id, nombre, empresa, tamanio, edicionLimitada);
+                }
+
+                if (producto != null) {
+                    producto.setEstado(estado);
+                    lista.add(producto);
+                }
+            }
+        } catch (SQLException e) {
+            throw new PersistenciaException("Error al obtener los productos: " + e.getMessage(), e);
+        }
+
+        return lista;
+    }
+
+    @Override
+    public void insertar(Productos producto) throws PersistenciaException {
+        try (Connection con = ConexionBD.conectar()) {
+            con.setAutoCommit(false);
+
+            try {
+                int idEmpresa = obtenerIdEmpresa(con, producto.getEmpresa());
+
+                try (PreparedStatement psProd = con.prepareStatement(SQL_INSERT_PRODUCTO)) {
+                    psProd.setString(1, producto.getIdentificador());
+                    psProd.setString(2, producto.getNombre());
+                    psProd.setString(3, producto.getEstado());
+                    psProd.setInt(4, idEmpresa);
+                    psProd.executeUpdate();
+                }
+
+                if (producto instanceof Manga manga) {
+                    try (PreparedStatement psManga = con.prepareStatement(SQL_INSERT_MANGA)) {
+                        psManga.setString(1, manga.getIdentificador());
+                        psManga.setString(2, manga.getIdioma());
+                        psManga.setBoolean(3, manga.isTraducido());
+                        psManga.executeUpdate();
+                    }
+                } else if (producto instanceof Figura_Anime figura) {
+                    try (PreparedStatement psFigura = con.prepareStatement(SQL_INSERT_FIGURA)) {
+                        psFigura.setString(1, figura.getIdentificador());
+                        psFigura.setInt(2, figura.getTamanio());
+                        psFigura.setBoolean(3, figura.isEdicionLimitada());
+                        psFigura.executeUpdate();
                     }
                 }
-            } catch (SQLException e) {
-                throw new PersistenciaException("Error al obtener el listado de instrumentos desde la base de datos.", e);
+
+                con.commit();
+            } catch (SQLException | PersistenciaException e) {
+                con.rollback();
+                throw e;
             }
-
-            return lista;
-        }
-
-        @Override
-        public void insertar(Productos productos) throws PersistenciaException {
-            String sql = "INSERT INTO instrumento (id_tipo, nombre, antiguedad, peso, marca, afinada, disponible_prestamo, incluye_soporte) " +
-                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
-
-            try (Connection conn = ConexionBD.conectar();
-                 PreparedStatement ps = conn.prepareStatement(sql)) {
-
-                cargarParametrosComunes(ps, productos);
-
-                if (productos instanceof Figura_Anime) {
-                    Figura_Anime g = (Figura_Anime) productos;
-                    ps.setInt(1, TIPO_GUITARRA);
-                    ps.setString(5, g.getMarca());
-                    ps.setInt(6, g.isAfinada() ? 1 : 0);
-                    ps.setInt(7, g.cambioEstado() ? 1 : 0);
-                    ps.setNull(8, Types.NUMERIC); // incluye_soporte no aplica a Guitarra
-
-                } else if (productos instanceof Manga) {
-                    Manga t = (Manga) productos;
-                    ps.setInt(1, TIPO_TECLADO);
-                    ps.setNull(5, Types.VARCHAR); // marca no aplica
-                    ps.setNull(6, Types.NUMERIC); // afinada no aplica
-                    ps.setNull(7, Types.NUMERIC); // disponible_prestamo no aplica
-                    ps.setInt(8, t.isIncluyeSoporte() ? 1 : 0);
-                }
-
-                ps.executeUpdate();
-
-            } catch (SQLException e) {
-                throw new PersistenciaException("Error al registrar el instrumento en la base de datos.", e);
-            }
-        }
-
-        @Override
-        public void actualizar(Productos productos) throws PersistenciaException {
-            String sql = "UPDATE instrumento SET id_tipo = ?, nombre = ?, antiguedad = ?, peso = ?, " +
-                    "marca = ?, afinada = ?, disponible_prestamo = ?, incluye_soporte = ? " +
-                    "WHERE id = ?";
-
-            try (Connection conn = ConexionBD.conectar();
-                 PreparedStatement ps = conn.prepareStatement(sql)) {
-
-                cargarParametrosComunes(ps, productos);
-
-                if (productos instanceof Figura_Anime) {
-                    Figura_Anime g = (Figura_Anime) productos;
-                    ps.setInt(1, TIPO_GUITARRA);
-                    ps.setString(5, g.getMarca());
-                    ps.setInt(6, g.isAfinada() ? 1 : 0);
-                    ps.setInt(7, g.cambioEstado() ? 1 : 0);
-                    ps.setNull(8, Types.NUMERIC);
-
-                } else if (productos instanceof Manga) {
-                    Manga t = (Manga) productos;
-                    ps.setInt(1, TIPO_TECLADO);
-                    ps.setNull(5, Types.VARCHAR);
-                    ps.setNull(6, Types.NUMERIC);
-                    ps.setNull(7, Types.NUMERIC);
-                    ps.setInt(8, t.isIncluyeSoporte() ? 1 : 0);
-                }
-
-                ps.setInt(9, productos.getId());
-                ps.executeUpdate();
-
-            } catch (SQLException e) {
-                throw new PersistenciaException("Error al actualizar el instrumento (ID: " + productos.getId() + ").", e);
-            }
-        }
-
-        @Override
-        public void eliminar(int id) throws PersistenciaException {
-            String sql = "DELETE FROM instrumento WHERE id = ?";
-
-            try (Connection conn = ConexionBD.conectar();
-                 PreparedStatement ps = conn.prepareStatement(sql)) {
-
-                ps.setInt(1, id);
-                ps.executeUpdate();
-
-            } catch (SQLException e) {
-                throw new PersistenciaException("Error al eliminar el instrumento (ID: " + id + ").", e);
-            }
-        }
-
-        private void cargarParametrosComunes(PreparedStatement ps, Productos inst) throws SQLException {
-            ps.setString(2, inst.getNombre());
-            ps.setInt(3, inst.getAntiguedad());
-            ps.setDouble(4, inst.getPeso());
+        } catch (SQLException e) {
+            throw new PersistenciaException("Error al insertar el producto: " + e.getMessage(), e);
         }
     }
 
+    @Override
+    public void actualizar(Productos producto) throws PersistenciaException {
+        try (Connection con = ConexionBD.conectar()) {
+            con.setAutoCommit(false);
+
+            try {
+                int idEmpresa = obtenerIdEmpresa(con, producto.getEmpresa());
+
+                try (PreparedStatement psProd = con.prepareStatement(SQL_UPDATE_PRODUCTO)) {
+                    psProd.setString(1, producto.getNombre());
+                    psProd.setString(2, producto.getEstado());
+                    psProd.setInt(3, idEmpresa);
+                    psProd.setString(4, producto.getIdentificador());
+                    int filas = psProd.executeUpdate();
+                    if (filas == 0) {
+                        throw new PersistenciaException("No se encontró el producto con identificador: " + producto.getIdentificador());
+                    }
+                }
+
+                if (producto instanceof Manga manga) {
+                    try (PreparedStatement psManga = con.prepareStatement(SQL_UPDATE_MANGA)) {
+                        psManga.setString(1, manga.getIdioma());
+                        psManga.setBoolean(2, manga.isTraducido());
+                        psManga.setString(3, manga.getIdentificador());
+                        psManga.executeUpdate();
+                    }
+                } else if (producto instanceof Figura_Anime figura) {
+                    try (PreparedStatement psFigura = con.prepareStatement(SQL_UPDATE_FIGURA)) {
+                        psFigura.setInt(1, figura.getTamanio());
+                        psFigura.setBoolean(2, figura.isEdicionLimitada());
+                        psFigura.setString(3, figura.getIdentificador());
+                        psFigura.executeUpdate();
+                    }
+                }
+
+                con.commit();
+            } catch (SQLException | PersistenciaException e) {
+                con.rollback();
+                throw e;
+            }
+        } catch (SQLException e) {
+            throw new PersistenciaException("Error al actualizar el producto: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public void eliminar(String identificador) throws PersistenciaException {
+        try (Connection con = ConexionBD.conectar()) {
+            con.setAutoCommit(false);
+
+            try {
+                try (PreparedStatement psManga = con.prepareStatement(SQL_DELETE_MANGA)) {
+                    psManga.setString(1, identificador);
+                    psManga.executeUpdate();
+                }
+
+                try (PreparedStatement psFigura = con.prepareStatement(SQL_DELETE_FIGURA)) {
+                    psFigura.setString(1, identificador);
+                    psFigura.executeUpdate();
+                }
+
+                try (PreparedStatement psProd = con.prepareStatement(SQL_DELETE_PRODUCTO)) {
+                    psProd.setString(1, identificador);
+                    int filas = psProd.executeUpdate();
+                    if (filas == 0) {
+                        throw new PersistenciaException("No existe un producto con identificador: " + identificador);
+                    }
+                }
+
+                con.commit();
+            } catch (SQLException | PersistenciaException e) {
+                con.rollback();
+                throw e;
+            }
+        } catch (SQLException e) {
+            throw new PersistenciaException("Error al eliminar el producto: " + e.getMessage(), e);
+        }
+    }
+
+    private int obtenerIdEmpresa(Connection con, String nombreEmpresa) throws SQLException, PersistenciaException {
+        try (PreparedStatement ps = con.prepareStatement(SQL_BUSCAR_EMPRESA_ID)) {
+            ps.setString(1, nombreEmpresa.trim());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getInt("ID");
+                } else {
+                    throw new PersistenciaException("La empresa '" + nombreEmpresa + "' no existe en la base de datos.");
+                }
+            }
+        }
+    }
+}
