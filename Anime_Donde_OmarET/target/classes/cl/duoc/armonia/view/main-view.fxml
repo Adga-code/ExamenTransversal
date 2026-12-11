@@ -27,7 +27,7 @@
 
         <!-- Formulario -->
         <VBox spacing="10" prefWidth="300" minWidth="300">
-            <Label text="Datos del instrumento" style="-fx-font-weight: bold;"/>
+            <Label text="Datos del productos" style="-fx-font-weight: bold;"/>
             <GridPane hgap="10" vgap="8">
                 <columnConstraints>
                     <ColumnConstraints minWidth="78"/>
@@ -45,7 +45,7 @@
             </GridPane>
 
             <Separator/>
-            <Label text="Datos de la guitarra"/>
+            <Label text="Datos de la figuraAnime"/>
             <GridPane hgap="10" vgap="8">
                 <columnConstraints>
                     <ColumnConstraints minWidth="78"/>
@@ -58,7 +58,7 @@
             <CheckBox fx:id="chkPrestamo" text="Disponible para préstamo"/>
 
             <Separator/>
-            <Label text="Datos del teclado"/>
+            <Label text="Datos del manga"/>
             <CheckBox fx:id="chkSoporte" text="Incluye soporte"/>
 
             <Separator/>
