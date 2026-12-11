@@ -1,12 +1,11 @@
 package cl.duoc.ADO.controller;
 
+import cl.duoc.ADO.dao.PersistenciaException;
 import cl.duoc.ADO.dao.ProductosDAO;
 import cl.duoc.ADO.dao.ProductosDAOImpl;
-import cl.duoc.ADO.dao.PersistenciaException;
+import cl.duoc.ADO.model.Figura_Anime;
 import cl.duoc.ADO.model.Manga;
 import cl.duoc.ADO.model.Productos;
-import cl.duoc.ADO.model.Figura_Anime;
-import javafx.beans.property.SimpleObjectProperty;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
@@ -18,92 +17,85 @@ import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
 
+import java.text.NumberFormat;
 import java.util.Locale;
 
-/**
- * Controlador de la ventana principal: formulario, tabla y área de mensajes.
- * Accede a los datos únicamente a través de la interfaz InstrumentoDAO.
- */
 public class MainController {
 
-    // =====================================================================
-    // EP3: asigna aquí tu implementación de InstrumentoDAO
-    //      (por ejemplo: = new MiImplementacionDAO();).
-    //      No es necesario modificar ninguna otra parte de esta clase.
-    // =====================================================================
     private final ProductosDAO dao = new ProductosDAOImpl();
-
     private static final Locale LOCALE_CL = Locale.forLanguageTag("es-CL");
 
     @FXML private ComboBox<String> cbTipo;
+    @FXML private TextField txtIdentificador;
     @FXML private TextField txtNombre;
-    @FXML private TextField txtAntiguedad;
-    @FXML private TextField txtPeso;
-    @FXML private TextField txtMarca;
-    @FXML private CheckBox chkAfinada;
-    @FXML private CheckBox chkPrestamo;
-    @FXML private CheckBox chkSoporte;
+    @FXML private TextField txtEmpresa;
+    @FXML private ComboBox<String> cbEstado;
+
+    @FXML private TextField txtTamanio;
+    @FXML private CheckBox chkEdicionLimitada;
+
+    @FXML private ComboBox<String> cbIdioma;
+    @FXML private CheckBox chkTraducido;
+
     @FXML private Button btnRegistrar;
     @FXML private Button btnCancelar;
 
     @FXML private TableView<Productos> tabla;
-    @FXML private TableColumn<Productos, Integer> colId;
+    @FXML private TableColumn<Productos, String> colId;
     @FXML private TableColumn<Productos, String> colTipo;
     @FXML private TableColumn<Productos, String> colNombre;
-    @FXML private TableColumn<Productos, Integer> colAntiguedad;
-    @FXML private TableColumn<Productos, Double> colPeso;
-    @FXML private TableColumn<Productos, String> colTarifa;
+    @FXML private TableColumn<Productos, String> colEmpresa;
+    @FXML private TableColumn<Productos, String> colEstado;
+    @FXML private TableColumn<Productos, String> colPrecio;
 
     @FXML private Label lblMensaje;
 
-    /** Instrumento que se está editando; null cuando el formulario registra uno nuevo. */
-    private Productos productosEnEdicion;
+    private Productos productoEnEdicion;
 
     @FXML
     private void initialize() {
         cbTipo.setItems(FXCollections.observableArrayList(Figura_Anime.TIPO, Manga.TIPO));
         cbTipo.valueProperty().addListener((obs, anterior, actual) -> actualizarCamposPorTipo());
 
-        colId.setCellValueFactory(c -> new SimpleObjectProperty<>(c.getValue().getId()));
-        colTipo.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getTipo()));
+        cbEstado.setItems(FXCollections.observableArrayList(Productos.ESTADOS_POSIBLES));
+        cbIdioma.setItems(FXCollections.observableArrayList(Manga.IDIOMAS_DISPONIBLES));
+
+        colId.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getIdentificador()));
+        colTipo.setCellValueFactory(c -> new SimpleStringProperty(
+                (c.getValue() instanceof Figura_Anime) ? Figura_Anime.TIPO : Manga.TIPO));
         colNombre.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getNombre()));
-        colAntiguedad.setCellValueFactory(c -> new SimpleObjectProperty<>(c.getValue().getAntiguedad()));
-        colPeso.setCellValueFactory(c -> new SimpleObjectProperty<>(c.getValue().getPeso()));
-        colTarifa.setCellValueFactory(c ->
-                new SimpleStringProperty(formatearTarifa(c.getValue().calcularTarifaArriendo())));
-        tabla.setPlaceholder(new Label("No hay instrumentos para mostrar."));
+        colEmpresa.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getEmpresa()));
+        colEstado.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getEstado()));
+        colPrecio.setCellValueFactory(c ->
+                new SimpleStringProperty(formatearPrecio(c.getValue().calcularPrecio())));
+
+        tabla.setPlaceholder(new Label("No hay productos para mostrar."));
 
         limpiarFormulario();
         cargarTabla();
     }
 
-    // ---------------------------------------------------------------- acciones
-
     @FXML
     private void onRegistrar() {
-        if (!hayDao()) {
-            return;
-        }
-        Productos productos;
+        Productos producto;
         try {
-            productos = crearInstrumentoDesdeFormulario();
+            producto = crearProductoDesdeFormulario();
         } catch (IllegalArgumentException e) {
             mostrarError(e.getMessage());
             return;
         }
 
         try {
-            if (productosEnEdicion == null) {
-                dao.insertar(productos);
+            if (productoEnEdicion == null) {
+                dao.insertar(producto);
                 cargarTabla();
                 limpiarFormulario();
-                mostrarExito(describir(productos) + " registrado correctamente.");
+                mostrarExito(describir(producto) + " registrado correctamente.");
             } else {
-                productos.setId(productosEnEdicion.getId());
-                dao.actualizar(productos);
+                dao.actualizar(producto);
                 cargarTabla();
                 limpiarFormulario();
-                mostrarExito(describir(productos) + " actualizado correctamente.");
+                mostrarExito(describir(producto) + " actualizado correctamente.");
             }
         } catch (PersistenciaException e) {
             mostrarError(e.getMessage());
@@ -114,27 +106,32 @@ public class MainController {
     private void onEditar() {
         Productos seleccionado = tabla.getSelectionModel().getSelectedItem();
         if (seleccionado == null) {
-            mostrarError("Selecciona un instrumento de la tabla para editar.");
+            mostrarError("Selecciona un producto de la tabla para editar.");
             return;
         }
-        productosEnEdicion = seleccionado;
-        cbTipo.setValue(seleccionado.getTipo());
+
+        productoEnEdicion = seleccionado;
+        cbTipo.setValue((seleccionado instanceof Figura_Anime) ? Figura_Anime.TIPO : Manga.TIPO);
         cbTipo.setDisable(true);
+
+        txtIdentificador.setText(seleccionado.getIdentificador());
+        txtIdentificador.setDisable(true);
         txtNombre.setText(seleccionado.getNombre());
-        txtAntiguedad.setText(String.valueOf(seleccionado.getAntiguedad()));
-        txtPeso.setText(String.valueOf(seleccionado.getPeso()));
-        if (seleccionado instanceof Figura_Anime figuraAnime) {
-            txtMarca.setText(figuraAnime.getMarca());
-            chkAfinada.setSelected(figuraAnime.isAfinada());
-            chkPrestamo.setSelected(figuraAnime.cambioEstado());
+        txtEmpresa.setText(seleccionado.getEmpresa());
+        cbEstado.setValue(seleccionado.getEstado());
+
+        if (seleccionado instanceof Figura_Anime figura) {
+            txtTamanio.setText(String.valueOf(figura.getTamanio()));
+            chkEdicionLimitada.setSelected(figura.isEdicionLimitada());
         } else if (seleccionado instanceof Manga manga) {
-            chkSoporte.setSelected(manga.isIncluyeSoporte());
+            cbIdioma.setValue(manga.getIdioma());
+            chkTraducido.setSelected(manga.isTraducido());
         }
+
         btnRegistrar.setText("Guardar cambios");
         btnCancelar.setDisable(false);
         txtNombre.requestFocus();
-        mostrarInfo("Editando: " + describir(seleccionado)
-                + ". Modifica los datos y presiona Guardar cambios.");
+        mostrarInfo("Editando: " + describir(seleccionado) + ". Modifica los datos y presiona Guardar cambios.");
     }
 
     @FXML
@@ -145,17 +142,16 @@ public class MainController {
 
     @FXML
     private void onEliminar() {
-        if (!hayDao()) {
-            return;
-        }
         Productos seleccionado = tabla.getSelectionModel().getSelectedItem();
         if (seleccionado == null) {
-            mostrarError("Selecciona un instrumento de la tabla para eliminar.");
+            mostrarError("Selecciona un producto de la tabla para eliminar.");
             return;
         }
+
         try {
-            dao.eliminar(seleccionado.getId());
-            if (productosEnEdicion != null && productosEnEdicion.getId() == seleccionado.getId()) {
+            dao.eliminar(seleccionado.getIdentificador());
+            if (productoEnEdicion != null &&
+                    productoEnEdicion.getIdentificador().equals(seleccionado.getIdentificador())) {
                 limpiarFormulario();
             }
             cargarTabla();
@@ -165,14 +161,7 @@ public class MainController {
         }
     }
 
-    // ---------------------------------------------------------------- apoyo
-
-    /** Vuelve a leer todos los instrumentos desde el almacenamiento y las muestra en la tabla. */
     private void cargarTabla() {
-        if (!hayDao()) {
-            tabla.getItems().clear();
-            return;
-        }
         try {
             tabla.setItems(FXCollections.observableArrayList(dao.obtenerTodos()));
         } catch (PersistenciaException e) {
@@ -181,31 +170,71 @@ public class MainController {
         }
     }
 
-    private boolean hayDao() {
-        if (dao == null) {
-            mostrarError("Aún no hay una implementación de InstrumentoDAO asignada en MainController.");
-            return false;
-        }
-        return true;
-    }
-
-    private Productos crearInstrumentoDesdeFormulario() {
+    private Productos crearProductoDesdeFormulario() {
         String tipo = cbTipo.getValue();
         if (tipo == null) {
-            throw new IllegalArgumentException("Selecciona el tipo de instrumento.");
+            throw new IllegalArgumentException("Selecciona el tipo de producto.");
         }
-        String nombre = txtNombre.getText();
-        int antiguedad = leerEntero(txtAntiguedad.getText(), "La antigüedad debe ser un número entero.");
-        double peso = leerDecimal(txtPeso.getText(), "El peso debe ser un número.");
 
+        String id = txtIdentificador.getText() != null ? txtIdentificador.getText().trim().toUpperCase() : "";
+        String nombre = txtNombre.getText() != null ? txtNombre.getText().trim() : "";
+        String empresa = txtEmpresa.getText() != null ? txtEmpresa.getText().trim() : "";
+        String estado = cbEstado.getValue() != null ? cbEstado.getValue() : "EN VENTA";
+
+        Productos producto;
         if (Figura_Anime.TIPO.equals(tipo)) {
-            return new Figura_Anime(nombre, antiguedad, peso, txtMarca.getText(),
-                    chkAfinada.isSelected(), chkPrestamo.isSelected());
+            int tamanio = leerEntero(txtTamanio.getText(), "El tamaño debe ser un número entero (cm).");
+            producto = new Figura_Anime(id, nombre, empresa, tamanio, chkEdicionLimitada.isSelected());
+        } else {
+            String idioma = cbIdioma.getValue();
+            if (idioma == null) {
+                throw new IllegalArgumentException("Selecciona el idioma del manga.");
+            }
+            producto = new Manga(id, nombre, empresa, idioma, chkTraducido.isSelected());
         }
-        return new Manga(nombre, antiguedad, peso, chkSoporte.isSelected());
+
+        producto.setEstado(estado);
+        return producto;
+    }
+
+    private void actualizarCamposPorTipo() {
+        String tipo = cbTipo.getValue();
+        boolean esFigura = Figura_Anime.TIPO.equals(tipo);
+        boolean esManga = Manga.TIPO.equals(tipo);
+
+        txtTamanio.setDisable(!esFigura);
+        chkEdicionLimitada.setDisable(!esFigura);
+
+        cbIdioma.setDisable(!esManga);
+        chkTraducido.setDisable(!esManga);
+    }
+
+    private void limpiarFormulario() {
+        productoEnEdicion = null;
+        cbTipo.setDisable(false);
+        cbTipo.setValue(null);
+
+        txtIdentificador.setDisable(false);
+        txtIdentificador.clear();
+        txtNombre.clear();
+        txtEmpresa.clear();
+        cbEstado.setValue("EN VENTA");
+
+        txtTamanio.clear();
+        chkEdicionLimitada.setSelected(false);
+
+        cbIdioma.setValue(null);
+        chkTraducido.setSelected(false);
+
+        btnRegistrar.setText("Registrar");
+        btnCancelar.setDisable(true);
+        actualizarCamposPorTipo();
     }
 
     private int leerEntero(String texto, String mensajeError) {
+        if (texto == null || texto.isBlank()) {
+            throw new IllegalArgumentException(mensajeError);
+        }
         try {
             return Integer.parseInt(texto.trim());
         } catch (NumberFormatException e) {
@@ -213,63 +242,28 @@ public class MainController {
         }
     }
 
-    private double leerDecimal(String texto, String mensajeError) {
-        try {
-            return Double.parseDouble(texto.trim().replace(',', '.'));
-        } catch (NumberFormatException e) {
-            throw new IllegalArgumentException(mensajeError);
-        }
+    private String formatearPrecio(double valor) {
+        NumberFormat nf = NumberFormat.getCurrencyInstance(LOCALE_CL);
+        nf.setMaximumFractionDigits(0);
+        return nf.format(valor);
     }
 
-    private void actualizarCamposPorTipo() {
-        boolean esGuitarra = Figura_Anime.TIPO.equals(cbTipo.getValue());
-        boolean esTeclado = Manga.TIPO.equals(cbTipo.getValue());
-        txtMarca.setDisable(!esGuitarra);
-        chkAfinada.setDisable(!esGuitarra);
-        chkPrestamo.setDisable(!esGuitarra);
-        chkSoporte.setDisable(!esTeclado);
+    private String describir(Productos p) {
+        return p.getNombre() + " [" + p.getIdentificador() + "]";
     }
 
-    private void limpiarFormulario() {
-        productosEnEdicion = null;
-        cbTipo.setDisable(false);
-        cbTipo.setValue(null);
-        txtNombre.clear();
-        txtAntiguedad.clear();
-        txtPeso.clear();
-        txtMarca.clear();
-        chkAfinada.setSelected(false);
-        chkPrestamo.setSelected(false);
-        chkSoporte.setSelected(false);
-        btnRegistrar.setText("Registrar");
-        btnCancelar.setDisable(true);
-        actualizarCamposPorTipo();
-        tabla.getSelectionModel().clearSelection();
+    private void mostrarError(String msg) {
+        lblMensaje.setStyle("-fx-text-fill: #b00020; -fx-font-weight: bold;");
+        lblMensaje.setText(msg);
     }
 
-    private String describir(Productos productos) {
-        return productos.getNombre() + " (" + productos.getTipo() + ")";
+    private void mostrarExito(String msg) {
+        lblMensaje.setStyle("-fx-text-fill: #1b5e20; -fx-font-weight: bold;");
+        lblMensaje.setText(msg);
     }
 
-    private String formatearTarifa(double tarifa) {
-        return String.format(LOCALE_CL, "$%,.0f", tarifa);
-    }
-
-    private void mostrarExito(String mensaje) {
-        mostrarMensaje(mensaje, "#eef5ec", "#a9cfa1", "#1e4620");
-    }
-
-    private void mostrarInfo(String mensaje) {
-        mostrarMensaje(mensaje, "#eef3f8", "#a8c1d9", "#1f3a56");
-    }
-
-    private void mostrarError(String mensaje) {
-        mostrarMensaje(mensaje, "#fbeeee", "#e0a3a3", "#8a1f1f");
-    }
-
-    private void mostrarMensaje(String mensaje, String fondo, String borde, String texto) {
-        lblMensaje.setStyle("-fx-padding: 8 10 8 10; -fx-background-color: " + fondo
-                + "; -fx-border-color: " + borde + "; -fx-text-fill: " + texto + ";");
-        lblMensaje.setText(mensaje);
+    private void mostrarInfo(String msg) {
+        lblMensaje.setStyle("-fx-text-fill: #0d47a1;");
+        lblMensaje.setText(msg);
     }
 }

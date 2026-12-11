@@ -12,9 +12,9 @@ public class App extends Application {
 
     @Override
     public void start(Stage stage) throws Exception {
-        FXMLLoader loader = new FXMLLoader(App.class.getResource("view/main-view.fxml"));
+        FXMLLoader loader = new FXMLLoader(App.class.getResource("/cl/duoc/Anime_Donde_OmarET/view/main-view.fxml"));
         Scene scene = new Scene(loader.load());
-        stage.setTitle("Armonía — Arriendo de instrumentos");
+        stage.setTitle("Anime Donde Omar");
         stage.setScene(scene);
         stage.show();
     }
