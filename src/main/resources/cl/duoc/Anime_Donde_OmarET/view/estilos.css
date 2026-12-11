@@ -1,0 +1,79 @@
+/* Textos y etiquetas en blanco brillante con ligera sombra para máxima legibilidad */
+.label {
+    -fx-text-fill: #ffffff;
+    -fx-font-weight: bold;
+    -fx-effect: dropshadow(three-pass-box, rgba(0, 0, 0, 0.8), 3, 0, 0, 1);
+}
+
+/* Estilo para CheckBox */
+.check-box {
+    -fx-text-fill: #e3f2fd;
+    -fx-font-weight: bold;
+}
+
+/* Botones en azul brillante moderno */
+.button {
+    -fx-background-color: #1e88e5;
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+    -fx-background-radius: 8;
+    -fx-padding: 7 15 7 15;
+    -fx-cursor: hand;
+    -fx-effect: dropshadow(three-pass-box, rgba(0, 0, 0, 0.4), 5, 0, 0, 2);
+}
+
+.button:hover {
+    -fx-background-color: #42a5f5;
+}
+
+.button:pressed {
+    -fx-background-color: #1565c0;
+}
+
+/* Campos de texto y desplegables semi-transparentes */
+.text-field, .combo-box {
+    -fx-background-color: rgba(255, 255, 255, 0.92);
+    -fx-text-fill: #0d47a1;
+    -fx-border-color: #42a5f5;
+    -fx-border-radius: 6;
+    -fx-background-radius: 6;
+}
+
+.text-field:focused, .combo-box:focused {
+    -fx-border-color: #90caf9;
+    -fx-border-width: 2;
+}
+
+/* Tabla con fondo ligeramente translúcido */
+.table-view {
+    -fx-background-color: rgba(255, 255, 255, 0.92);
+    -fx-background-radius: 8;
+    -fx-border-color: #1e88e5;
+    -fx-border-radius: 8;
+}
+
+.table-view .column-header-background {
+    -fx-background-color: #1565c0;
+    -fx-background-radius: 8 8 0 0;
+}
+
+.table-view .column-header {
+    -fx-background-color: transparent;
+}
+
+.table-view .column-header .label {
+    -fx-text-fill: white;
+    -fx-font-weight: bold;
+    -fx-effect: none;
+}
+
+/* Evita que el texto de la tabla y el mensaje inferior tengan sombra blanca */
+.table-cell {
+    -fx-text-fill: #1a237e;
+    -fx-font-weight: normal;
+}
+
+/* Separadores en azul celeste sutil */
+.separator .line {
+    -fx-border-color: rgba(144, 202, 249, 0.5);
+}
