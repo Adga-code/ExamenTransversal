@@ -3,19 +3,13 @@ package cl.duoc.ADO.controller;
 import cl.duoc.ADO.dao.PersistenciaException;
 import cl.duoc.ADO.dao.ProductosDAO;
 import cl.duoc.ADO.dao.ProductosDAOImpl;
-import cl.duoc.ADO.model.Figura_Anime;
+import cl.duoc.ADO.model.FiguraAnime;
 import cl.duoc.ADO.model.Manga;
 import cl.duoc.ADO.model.Productos;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
 import javafx.fxml.FXML;
-import javafx.scene.control.Button;
-import javafx.scene.control.CheckBox;
-import javafx.scene.control.ComboBox;
-import javafx.scene.control.Label;
-import javafx.scene.control.TableColumn;
-import javafx.scene.control.TableView;
-import javafx.scene.control.TextField;
+import javafx.scene.control.*;
 
 import java.text.NumberFormat;
 import java.util.Locale;
@@ -29,7 +23,6 @@ public class MainController {
     @FXML private TextField txtIdentificador;
     @FXML private TextField txtNombre;
     @FXML private TextField txtEmpresa;
-    @FXML private ComboBox<String> cbEstado;
 
     @FXML private TextField txtTamanio;
     @FXML private CheckBox chkEdicionLimitada;
@@ -54,15 +47,14 @@ public class MainController {
 
     @FXML
     private void initialize() {
-        cbTipo.setItems(FXCollections.observableArrayList(Figura_Anime.TIPO, Manga.TIPO));
+        cbTipo.setItems(FXCollections.observableArrayList(FiguraAnime.TIPO, Manga.TIPO));
         cbTipo.valueProperty().addListener((obs, anterior, actual) -> actualizarCamposPorTipo());
 
-        cbEstado.setItems(FXCollections.observableArrayList(Productos.ESTADOS_POSIBLES));
         cbIdioma.setItems(FXCollections.observableArrayList(Manga.IDIOMAS_DISPONIBLES));
 
         colId.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getIdentificador()));
         colTipo.setCellValueFactory(c -> new SimpleStringProperty(
-                (c.getValue() instanceof Figura_Anime) ? Figura_Anime.TIPO : Manga.TIPO));
+                (c.getValue() instanceof FiguraAnime) ? FiguraAnime.TIPO : Manga.TIPO));
         colNombre.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getNombre()));
         colEmpresa.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getEmpresa()));
         colEstado.setCellValueFactory(c -> new SimpleStringProperty(c.getValue().getEstado()));
@@ -103,6 +95,48 @@ public class MainController {
     }
 
     @FXML
+    private void onCambiarEstado(){
+        Productos seleccionado = tabla.getSelectionModel().getSelectedItem();
+        if (seleccionado == null) {
+            mostrarError("Selecciona un producto de la tabla para editar.");
+            return;
+        } else if (seleccionado.getEstado().equals("DEVUELTO")){
+            mostrarError("No se puede cambiar el estado 'DEVUELTO'.");
+            return;
+        }
+
+
+        Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+
+        alert.setTitle("Confirmar cambio de estado");
+        alert.setHeaderText("¿Deseas cambiar el estado de este registro?");
+        alert.setContentText("No se puede volver al estado acutal una vez se cambia.");
+
+        if (alert.showAndWait().get() == ButtonType.OK) {
+
+            if (seleccionado instanceof Manga) {
+                ((Manga) seleccionado).cambioEstado();
+
+            } else if (seleccionado instanceof FiguraAnime) {
+                ((FiguraAnime) seleccionado).cambioEstado();
+
+            }
+
+            try {
+                dao.actualizar(seleccionado);
+                cargarTabla();
+                limpiarFormulario();
+                mostrarExito(describir(seleccionado) + " actualizado correctamente.");
+
+            } catch (PersistenciaException e) {
+                mostrarError(e.getMessage());
+            }
+        } else {
+            mostrarInfo("Cambio de estado cancelado.");
+        }
+    }
+
+    @FXML
     private void onEditar() {
         Productos seleccionado = tabla.getSelectionModel().getSelectedItem();
         if (seleccionado == null) {
@@ -111,16 +145,15 @@ public class MainController {
         }
 
         productoEnEdicion = seleccionado;
-        cbTipo.setValue((seleccionado instanceof Figura_Anime) ? Figura_Anime.TIPO : Manga.TIPO);
+        cbTipo.setValue((seleccionado instanceof FiguraAnime) ? FiguraAnime.TIPO : Manga.TIPO);
         cbTipo.setDisable(true);
 
         txtIdentificador.setText(seleccionado.getIdentificador());
         txtIdentificador.setDisable(true);
         txtNombre.setText(seleccionado.getNombre());
         txtEmpresa.setText(seleccionado.getEmpresa());
-        cbEstado.setValue(seleccionado.getEstado());
 
-        if (seleccionado instanceof Figura_Anime figura) {
+        if (seleccionado instanceof FiguraAnime figura) {
             txtTamanio.setText(String.valueOf(figura.getTamanio()));
             chkEdicionLimitada.setSelected(figura.isEdicionLimitada());
         } else if (seleccionado instanceof Manga manga) {
@@ -130,6 +163,8 @@ public class MainController {
 
         btnRegistrar.setText("Guardar cambios");
         btnCancelar.setDisable(false);
+
+
         txtNombre.requestFocus();
         mostrarInfo("Editando: " + describir(seleccionado) + ". Modifica los datos y presiona Guardar cambios.");
     }
@@ -148,16 +183,26 @@ public class MainController {
             return;
         }
 
-        try {
-            dao.eliminar(seleccionado.getIdentificador());
-            if (productoEnEdicion != null &&
-                    productoEnEdicion.getIdentificador().equals(seleccionado.getIdentificador())) {
-                limpiarFormulario();
+        Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+
+        alert.setTitle("Confirmar eliminación");
+        alert.setHeaderText("¿Deseas eliminar este registro?");
+        alert.setContentText("Esta acción no se puede deshacer.");
+
+        if (alert.showAndWait().get() == ButtonType.OK) {
+            try {
+                dao.eliminar(seleccionado.getIdentificador());
+                if (productoEnEdicion != null &&
+                        productoEnEdicion.getIdentificador().equals(seleccionado.getIdentificador())) {
+                    limpiarFormulario();
+                }
+                cargarTabla();
+                mostrarExito(describir(seleccionado) + " eliminado correctamente.");
+            } catch (PersistenciaException e) {
+                mostrarError(e.getMessage());
             }
-            cargarTabla();
-            mostrarExito(describir(seleccionado) + " eliminado correctamente.");
-        } catch (PersistenciaException e) {
-            mostrarError(e.getMessage());
+        } else {
+            mostrarInfo("Eliminación cancelada.");
         }
     }
 
@@ -179,12 +224,11 @@ public class MainController {
         String id = txtIdentificador.getText() != null ? txtIdentificador.getText().trim().toUpperCase() : "";
         String nombre = txtNombre.getText() != null ? txtNombre.getText().trim() : "";
         String empresa = txtEmpresa.getText() != null ? txtEmpresa.getText().trim() : "";
-        String estado = cbEstado.getValue() != null ? cbEstado.getValue() : "EN VENTA";
 
         Productos producto;
-        if (Figura_Anime.TIPO.equals(tipo)) {
+        if (FiguraAnime.TIPO.equals(tipo)) {
             int tamanio = leerEntero(txtTamanio.getText(), "El tamaño debe ser un número entero (cm).");
-            producto = new Figura_Anime(id, nombre, empresa, tamanio, chkEdicionLimitada.isSelected());
+            producto = new FiguraAnime(id, nombre, empresa, tamanio, chkEdicionLimitada.isSelected());
         } else {
             String idioma = cbIdioma.getValue();
             if (idioma == null) {
@@ -193,13 +237,12 @@ public class MainController {
             producto = new Manga(id, nombre, empresa, idioma, chkTraducido.isSelected());
         }
 
-        producto.setEstado(estado);
         return producto;
     }
 
     private void actualizarCamposPorTipo() {
         String tipo = cbTipo.getValue();
-        boolean esFigura = Figura_Anime.TIPO.equals(tipo);
+        boolean esFigura = FiguraAnime.TIPO.equals(tipo);
         boolean esManga = Manga.TIPO.equals(tipo);
 
         txtTamanio.setDisable(!esFigura);
@@ -218,7 +261,6 @@ public class MainController {
         txtIdentificador.clear();
         txtNombre.clear();
         txtEmpresa.clear();
-        cbEstado.setValue("EN VENTA");
 
         txtTamanio.clear();
         chkEdicionLimitada.setSelected(false);

@@ -1,7 +1,7 @@
 package cl.duoc.ADO.dao;
 
 import cl.duoc.ADO.conexion.ConexionBD;
-import cl.duoc.ADO.model.Figura_Anime;
+import cl.duoc.ADO.model.FiguraAnime;
 import cl.duoc.ADO.model.Manga;
 import cl.duoc.ADO.model.Productos;
 
@@ -27,6 +27,21 @@ public class ProductosDAOImpl implements ProductosDAO {
     private static final String SQL_BUSCAR_EMPRESA_ID =
             "SELECT ID FROM EMPRESA WHERE UPPER(NOMBRE) = UPPER(?)";
 
+    private static final String SQL_BUSCAR_EMPRESA_PRODCUTO =
+            "SELECT E.NOMBRE FROM EMPRESA E JOIN PRODUCTO P ON E.ID = P.EMPRESA_ASOCIADA WHERE P.IDENTIFICADOR = ?";
+
+    private static final String SQL_PORCENTAJE_EMPRESA =
+            "SELECT PORCENTAJE_PRECIO FROM EMPRESA WHERE UPPER(NOMBRE) = UPPER(?)";
+
+    private static final String SQL_CANTIDAD_EMPRESA_ID =
+            "SELECT COUNT(*) FROM PRODUCTO WHERE EMPRESA_ASOCIADA = ?";
+
+    private static final String SQL_CANTIDAD_EMPRESA_NOMBRE =
+            "SELECT COUNT(*) FROM PRODUCTO P JOIN EMPRESA E ON P.EMPRESA_ASOCIADA = E.ID WHERE E.NOMBRE = ?";
+
+    private static final String SQL_CANTIDAD_PRODUCTO =
+            "SELECT COUNT(*) FROM PRODUCTO P JOIN ";
+
     private static final String SQL_INSERT_PRODUCTO =
             "INSERT INTO PRODUCTO (IDENTIFICADOR, NOMBRE, ESTADO, EMPRESA_ASOCIADA) VALUES (?, ?, ?, ?)";
 
@@ -35,6 +50,12 @@ public class ProductosDAOImpl implements ProductosDAO {
 
     private static final String SQL_INSERT_FIGURA =
             "INSERT INTO FIGURA_ANIME (IDENTIFICADOR, TAMANIO, EDICION_LIMITADA) VALUES (?, ?, ?)";
+
+    private static final String SQL_UPDATE_PORCENTAJE_MENOS =
+            "UPDATE empresa SET PORCENTAJE_PRECIO = PORCENTAJE_PRECIO - 10 WHERE NOMBRE = ?;";
+
+    private static final String SQL_UPDATE_PORCENTAJE_MAS =
+            "UPDATE empresa SET PORCENTAJE_PRECIO = PORCENTAJE_PRECIO + 10 WHERE NOMBRE = ?;";
 
     private static final String SQL_UPDATE_PRODUCTO =
             "UPDATE PRODUCTO SET NOMBRE = ?, ESTADO = ?, EMPRESA_ASOCIADA = ? WHERE IDENTIFICADOR = ?";
@@ -73,11 +94,16 @@ public class ProductosDAOImpl implements ProductosDAO {
                 if (rs.getString("IDIOMA") != null) {
                     String idioma = rs.getString("IDIOMA");
                     boolean traducido = rs.getBoolean("TRADUCIDO");
+
                     producto = new Manga(id, nombre, empresa, idioma, traducido);
+
+                    double porcentaje = obtenerPorcentajeEmpresa(con, empresa);
+                    ((Manga) producto).setPorcentajePrecio(porcentaje);
+
                 } else if (rs.getObject("TAMANIO") != null) {
                     int tamanio = rs.getInt("TAMANIO");
                     boolean edicionLimitada = rs.getBoolean("EDICION_LIMITADA");
-                    producto = new Figura_Anime(id, nombre, empresa, tamanio, edicionLimitada);
+                    producto = new FiguraAnime(id, nombre, empresa, tamanio, edicionLimitada);
                 }
 
                 if (producto != null) {
@@ -100,6 +126,27 @@ public class ProductosDAOImpl implements ProductosDAO {
             try {
                 int idEmpresa = obtenerIdEmpresa(con, producto.getEmpresa());
 
+                int cantidadPorEmpresa = 0;
+                cantidadPorEmpresa = cantidadProductoEmpresa(con, idEmpresa);
+
+                if (cantidadPorEmpresa >= 5){
+                    throw new PersistenciaException("Demasiados productos de esa empresa (max 5)");
+                }
+
+
+                int cantidadProducto = 0;
+
+                if (producto instanceof Manga manga){
+                    cantidadProducto = cantidadProducto(con, "MANGA");
+                } else if(producto instanceof FiguraAnime figuraAnime) {
+                    cantidadProducto = cantidadProducto(con, "FIGURA_ANIME");
+                }
+
+                if (cantidadProducto >= 10){
+                    throw new PersistenciaException("Demasiados productos de ese tipo (max 10)");
+                }
+
+
                 try (PreparedStatement psProd = con.prepareStatement(SQL_INSERT_PRODUCTO)) {
                     psProd.setString(1, producto.getIdentificador());
                     psProd.setString(2, producto.getNombre());
@@ -110,18 +157,25 @@ public class ProductosDAOImpl implements ProductosDAO {
 
                 if (producto instanceof Manga manga) {
                     try (PreparedStatement psManga = con.prepareStatement(SQL_INSERT_MANGA)) {
+                        double porcentaje = obtenerPorcentajeEmpresa(con, producto.getEmpresa());
+                        manga.setPorcentajePrecio(porcentaje);
+
                         psManga.setString(1, manga.getIdentificador());
                         psManga.setString(2, manga.getIdioma());
                         psManga.setBoolean(3, manga.isTraducido());
                         psManga.executeUpdate();
                     }
-                } else if (producto instanceof Figura_Anime figura) {
+                } else if (producto instanceof FiguraAnime figura) {
                     try (PreparedStatement psFigura = con.prepareStatement(SQL_INSERT_FIGURA)) {
                         psFigura.setString(1, figura.getIdentificador());
                         psFigura.setInt(2, figura.getTamanio());
                         psFigura.setBoolean(3, figura.isEdicionLimitada());
                         psFigura.executeUpdate();
                     }
+                }
+
+                if (cantidadPorEmpresa == 2){
+                    bajarPorcentaje(con, producto.getEmpresa());
                 }
 
                 con.commit();
@@ -160,7 +214,7 @@ public class ProductosDAOImpl implements ProductosDAO {
                         psManga.setString(3, manga.getIdentificador());
                         psManga.executeUpdate();
                     }
-                } else if (producto instanceof Figura_Anime figura) {
+                } else if (producto instanceof FiguraAnime figura) {
                     try (PreparedStatement psFigura = con.prepareStatement(SQL_UPDATE_FIGURA)) {
                         psFigura.setInt(1, figura.getTamanio());
                         psFigura.setBoolean(2, figura.isEdicionLimitada());
@@ -184,6 +238,16 @@ public class ProductosDAOImpl implements ProductosDAO {
         try (Connection con = ConexionBD.conectar()) {
             con.setAutoCommit(false);
 
+            boolean bajada = false;
+
+
+            int cantidadPorEmpresa = 0;
+
+            String empresa = buscarEmpresaPorProducto(con, identificador);
+            cantidadPorEmpresa = cantidadProductoEmpresa(con, empresa);
+
+            bajada = cantidadPorEmpresa == 3;
+
             try {
                 try (PreparedStatement psManga = con.prepareStatement(SQL_DELETE_MANGA)) {
                     psManga.setString(1, identificador);
@@ -201,6 +265,10 @@ public class ProductosDAOImpl implements ProductosDAO {
                     if (filas == 0) {
                         throw new PersistenciaException("No existe un producto con identificador: " + identificador);
                     }
+                }
+
+                if (bajada){
+                    bajarPorcentaje(con, empresa);
                 }
 
                 con.commit();
@@ -221,6 +289,90 @@ public class ProductosDAOImpl implements ProductosDAO {
                     return rs.getInt("ID");
                 } else {
                     throw new PersistenciaException("La empresa '" + nombreEmpresa + "' no existe en la base de datos.");
+                }
+            }
+        }
+    }
+
+    private double obtenerPorcentajeEmpresa(Connection con, String nombreEmpresa) throws SQLException, PersistenciaException{
+        try (PreparedStatement ps = con.prepareStatement(SQL_PORCENTAJE_EMPRESA)) {
+            ps.setString(1, nombreEmpresa.trim());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    double porcentaje = rs.getInt("PORCENTAJE_PRECIO");
+                    porcentaje /= 100;
+                    return porcentaje;
+                } else {
+                    throw new PersistenciaException("La empresa '" + nombreEmpresa + "' no existe en la base de datos.");
+                }
+            }
+        }
+    }
+
+    private int cantidadProductoEmpresa(Connection con, int idEmpresa) throws SQLException, PersistenciaException{
+        try (PreparedStatement ps = con.prepareStatement(SQL_CANTIDAD_EMPRESA_ID)) {
+            ps.setInt(1, idEmpresa);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()){
+                    return rs.getInt(1);
+                } else {
+                    throw new PersistenciaException("La empresa '" + idEmpresa + "' no existe en la base de datos.");
+                }
+            }
+        }
+    }
+
+    private int cantidadProductoEmpresa(Connection con, String nombreEmpresa) throws SQLException, PersistenciaException{
+        try (PreparedStatement ps = con.prepareStatement(SQL_CANTIDAD_EMPRESA_NOMBRE)) {
+            ps.setString(1, nombreEmpresa);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()){
+                    return rs.getInt(1);
+                } else {
+                    throw new PersistenciaException("La empresa '" + nombreEmpresa + "' no existe en la base de datos.");
+                }
+            }
+        }
+    }
+
+    private int cantidadProducto(Connection con, String tipo) throws SQLException, PersistenciaException{
+        String query = SQL_CANTIDAD_PRODUCTO + tipo +
+                " X ON P.IDENTIFICADOR = X.IDENTIFICADOR " +
+                "WHERE NOT P.ESTADO = 'DEVUELTO'";
+
+        try (PreparedStatement ps = con.prepareStatement(query)) {
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()){
+                    return rs.getInt(1);
+                } else {
+                    throw new PersistenciaException("El tipo '" + tipo + "' de productos no existe.");
+                }
+            }
+        }
+    }
+
+    private void bajarPorcentaje(Connection con, String nombreEmpresa) throws SQLException{
+        try (PreparedStatement ps = con.prepareStatement(SQL_UPDATE_PORCENTAJE_MENOS)) {
+            ps.setString(1, nombreEmpresa);
+            ps.executeUpdate();
+        }
+    }
+
+    private void devolverPorcentaje(Connection con, String nombreEmpresa) throws SQLException{
+        try (PreparedStatement ps = con.prepareStatement(SQL_UPDATE_PORCENTAJE_MAS)) {
+            ps.setString(1, nombreEmpresa);
+            ps.executeUpdate();
+        }
+    }
+
+    private String buscarEmpresaPorProducto (Connection con, String identificador) throws SQLException, PersistenciaException{
+        try (PreparedStatement ps = con.prepareStatement(SQL_BUSCAR_EMPRESA_PRODCUTO)) {
+            ps.setString(1, identificador);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()){
+                    return rs.getString(1);
+                } else {
+                    throw new PersistenciaException("El producto '" + identificador + "' no existe en la base de datos.");
                 }
             }
         }

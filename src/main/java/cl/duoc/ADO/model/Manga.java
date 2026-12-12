@@ -1,5 +1,7 @@
 package cl.duoc.ADO.model;
 
+import cl.duoc.ADO.dao.ProductosDAOImpl;
+
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -27,39 +29,40 @@ public class Manga extends Productos implements Prestable {
 
     private String idioma;
     private boolean traducido;
+    private double porcentajePrecio;
 
     public Manga(String identificador, String nombre, String empresa, String idioma, boolean traducido) {
         super(identificador, nombre, empresa);
         setIdioma(idioma);
+
         this.traducido = traducido;
     }
 
+    public void setPorcentajePrecio(double porcentajePrecio) {
+        if (porcentajePrecio >= 0.1 && porcentajePrecio <= 1){
+            this.porcentajePrecio = porcentajePrecio;
+        } else{
+            throw new IllegalArgumentException("El porcentaje no tiene sentido");
+        }
+    }
 
     public void setIdioma(String idioma) {
-        if(ESTADOS_POSIBLES.contains(idioma.toUpperCase())){
+        if(IDIOMAS_DISPONIBLES.contains(idioma.toUpperCase())){
 
             this.idioma = idioma.toUpperCase();
+        } else{
+            throw new IllegalArgumentException("El idioma no es posible");
         }
 
-        throw new IllegalArgumentException("El idioma no es posible");
     }
 
     @Override
     public double calcularPrecio(){
-        double precio = COSTO_BASE;
+        double precio = COSTO_BASE + COSTO_BASE * porcentajePrecio;
 
         if (!traducido) {
             precio += 2000;
         }
-
-        return precio;
-    }
-
-
-    public double calcularPrecio(double porcentajeEmpresa) {
-        double precio = calcularPrecio();
-
-        precio = precio * porcentajeEmpresa;
 
         return precio;
     }

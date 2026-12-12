@@ -55,29 +55,33 @@ public abstract class Productos{
         int largoNombre = nombre.length();
         if (largoNombre >= 3 && largoNombre <= 40){
             this.nombre = nombre;
+        } else {
+            throw new IllegalArgumentException("El nombre no cumple el tamaño (3-40)" + nombre);
         }
 
-        throw new IllegalArgumentException("El nombre no cumple el tamaño (3-40)");
     }
 
     public void setEstado(String estado) {
         if(ESTADOS_POSIBLES.contains(estado.toUpperCase())){
 
-        this.estado = estado.toUpperCase();
-        }
+            this.estado = estado.toUpperCase();
+        }else{
 
         throw new IllegalArgumentException("El estado no es posible");
+        }
     }
 
     public void setEmpresa(String empresa) {
         int largoEmpresa = empresa.length();
-        if (largoEmpresa >= 3 && largoEmpresa <= 20){
+        if (largoEmpresa >= 3 && largoEmpresa <= 20) {
             this.empresa = empresa;
+        } else {
+
+
+            throw new IllegalArgumentException("El nombre de la empresa no cumple el tamaño (3-20)");
+
         }
-
-        throw new IllegalArgumentException("El nombre de la empresa no cumple el tamaño (3-20)");
     }
-
 
     public String getEstado() {
         return estado;

@@ -63,9 +63,7 @@
       
                       <Label text="Empresa" GridPane.columnIndex="0" GridPane.rowIndex="3" />
                       <TextField fx:id="txtEmpresa" GridPane.columnIndex="1" GridPane.rowIndex="3" />
-      
-                      <Label text="Estado" GridPane.columnIndex="0" GridPane.rowIndex="4" />
-                      <ComboBox fx:id="cbEstado" maxWidth="Infinity" GridPane.columnIndex="1" GridPane.rowIndex="4" />
+
                   <rowConstraints>
                      <RowConstraints />
                      <RowConstraints />
@@ -127,6 +125,7 @@
                   <HBox spacing="8">
                       <Button onAction="#onEditar" text="Editar" />
                       <Button onAction="#onEliminar" text="Eliminar" />
+                      <Button onAction="#onCambiarEstado" text="Cambiar Estado" />
                   </HBox>
               </VBox>
           </HBox>
