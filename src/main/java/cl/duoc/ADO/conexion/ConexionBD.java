@@ -11,14 +11,15 @@ import java.sql.SQLException;
  */
 public class ConexionBD {
 
-    private static final String USUARIO = "ADMIN";
-    private static final String CLAVE = "12Enero2007+";
-    private static final String SERVICIO = "egcrf0hag5wv8ob9_low";
-    private static final String WALLET ="C:\\Users\\Gamers\\Desktop\\APP_PROGRMAR\\POO\\EV3_Armonia_Proyecto_Base\\Armonia_EP3_Base\\Wallet_EGCRF0HAG5WV8OB9";
+    private static final String USUARIO = "ANIMEDONDEOMAR";
+    private static final String CLAVE = "adminadmin";
+
+    private static final String SERVIDOR = "localhost";
+    private static final String PUERTO = "1521";
+    private static final String SERVICIO = "xepdb1";
 
     public static Connection conectar() throws SQLException{
-        System.setProperty("oracle.net.tns_admin", WALLET);
-        String url = "jdbc:oracle:thin:@" + SERVICIO;
+        String url = "jdbc:oracle:thin:@//" + SERVIDOR + ":" + PUERTO + "/" + SERVICIO;
         return DriverManager.getConnection(url, USUARIO, CLAVE);
-    }
+    }   
 }
