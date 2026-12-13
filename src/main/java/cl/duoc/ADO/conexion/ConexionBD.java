@@ -36,7 +36,7 @@ public class ConexionBD {
     public static Connection conectar() throws SQLException {
         String url = "jdbc:mysql://" + SERVIDOR + ":" + PUERTO + "/" + SERVICIO;
 
-        return DriverManager.getConnection(url, USUARIO, "pivor30");
+        return DriverManager.getConnection(url, USUARIO, CLAVE);
     }
 }
 
