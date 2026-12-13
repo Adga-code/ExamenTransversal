@@ -77,3 +77,16 @@
 .separator .line {
     -fx-border-color: rgba(144, 202, 249, 0.5);
 }
+
+/*ESTADOS EN LA TABLA*/
+.estado-venta {
+    -fx-background-color: #D1FAE5;
+}
+
+.estado-prestado {
+    -fx-background-color: #FEF3C7;
+}
+
+.estado-devuelto {
+    -fx-background-color: #DBEAFE;
+}

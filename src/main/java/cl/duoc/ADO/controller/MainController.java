@@ -8,8 +8,12 @@ import cl.duoc.ADO.model.Manga;
 import cl.duoc.ADO.model.Productos;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
 import javafx.fxml.FXML;
 import javafx.scene.control.*;
+
+import javafx.collections.transformation.FilteredList;
+import javafx.collections.transformation.SortedList;
 
 import java.text.NumberFormat;
 import java.util.Locale;
@@ -41,7 +45,16 @@ public class MainController {
     @FXML private TableColumn<Productos, String> colEstado;
     @FXML private TableColumn<Productos, String> colPrecio;
 
+    private ObservableList<Productos> listaProductos;
+    private FilteredList<Productos> listaFiltrada;
+
+    @FXML private ComboBox<String> cmbFiltro;
+    @FXML private TextField txtFiltro;
+
     @FXML private Label lblMensaje;
+
+    @FXML private Label lblProdCant;
+    @FXML private Label lblPrecioTotal;
 
     private Productos productoEnEdicion;
 
@@ -64,6 +77,9 @@ public class MainController {
         tabla.setPlaceholder(new Label("No hay productos para mostrar."));
 
         limpiarFormulario();
+
+        configurarFiltros();
+
         cargarTabla();
     }
 
@@ -208,11 +224,53 @@ public class MainController {
 
     private void cargarTabla() {
         try {
-            tabla.setItems(FXCollections.observableArrayList(dao.obtenerTodos()));
+            listaProductos = FXCollections.observableArrayList(dao.obtenerTodos());
+
+            listaFiltrada = new FilteredList<>(listaProductos, p -> true);
+
+            tabla.setItems(listaFiltrada);
+
+            actualizarIndicadores();
+
+            tabla.setRowFactory(tv -> new TableRow<Productos>(){
+
+                @Override
+                protected void updateItem(Productos producto, boolean empty) {
+                    super.updateItem(producto, empty);
+
+                    getStyleClass().removeAll(
+                            "estado-venta",
+                            "estado-prestado",
+                            "estado-devuelto"
+                    );
+
+                    if (empty || producto == null) {
+                        return;
+                    }
+
+                    switch (producto.getEstado()) {
+
+                        case "EN VENTA":
+                            getStyleClass().add("estado-venta");
+                            break;
+
+                        case "PRESTADO":
+                            getStyleClass().add("estado-prestado");
+                            break;
+
+                        case "DEVUELTO":
+                            getStyleClass().add("estado-devuelto");
+                            break;
+                    }
+                }
+            });
+
         } catch (PersistenciaException e) {
             tabla.getItems().clear();
             mostrarError("Error al leer la información: " + e.getMessage());
         }
+
+
     }
 
     private Productos crearProductoDesdeFormulario() {
@@ -307,5 +365,66 @@ public class MainController {
     private void mostrarInfo(String msg) {
         lblMensaje.setStyle("-fx-text-fill: #0d47a1;");
         lblMensaje.setText(msg);
+    }
+
+    private void configurarFiltros() {
+
+        cmbFiltro.setItems(FXCollections.observableArrayList(
+                "Todos",
+                "Manga",
+                "Figura_anime"
+        ));
+        cmbFiltro.setValue("Todos");
+
+
+        txtFiltro.setPromptText("Buscar producto por nombre o identificador...");
+
+        tabla.setItems(listaFiltrada);
+
+        cmbFiltro.setOnAction(e -> aplicarFiltros());
+
+        txtFiltro.textProperty().addListener(
+                (obs, anterior, nuevo) -> aplicarFiltros()
+        );
+    }
+
+    private void aplicarFiltros() {
+
+        String tipo = cmbFiltro.getValue();
+
+        String busqueda = txtFiltro.getText()
+                .toLowerCase()
+                .trim();
+
+        listaFiltrada.setPredicate(producto -> {
+
+            boolean coincideTipo =
+                    tipo.equals("Todos") ||
+                            (producto instanceof FiguraAnime &&
+                                    tipo.equals(FiguraAnime.TIPO)) ||
+                            (producto instanceof Manga &&
+                                    tipo.equals(Manga.TIPO));
+
+            boolean coincideBusqueda =
+                    producto.getIdentificador().toLowerCase().contains(busqueda) ||
+                            producto.getNombre().toLowerCase().contains(busqueda);
+
+            return coincideTipo && coincideBusqueda;
+        });
+    }
+
+    private void actualizarIndicadores() {
+
+        // Cantidad total de productos
+        int cantidad = listaProductos.size();
+
+        // Suma del valor calculado de todos los productos
+        double valorTotal = listaProductos.stream()
+                .mapToDouble(Productos::calcularPrecio)
+                .sum();
+
+        lblProdCant.setText(""+cantidad);
+
+        lblPrecioTotal.setText(formatearPrecio(valorTotal));
     }
 }

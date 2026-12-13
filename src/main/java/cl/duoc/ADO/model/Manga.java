@@ -48,10 +48,9 @@ public class Manga extends Productos implements Prestable {
 
     public void setIdioma(String idioma) {
         if(IDIOMAS_DISPONIBLES.contains(idioma.toUpperCase())){
-
             this.idioma = idioma.toUpperCase();
         } else{
-            throw new IllegalArgumentException("El idioma no es posible");
+            throw new IllegalArgumentException("El idioma "+ idioma +" no es posible");
         }
 
     }

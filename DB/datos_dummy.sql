@@ -23,6 +23,6 @@ INSERT INTO FIGURA_ANIME (IDENTIFICADOR, TAMANIO, EDICION_LIMITADA) VALUES
 ('SSS222', 25, false);
 
 INSERT INTO MANGA (IDENTIFICADOR, IDIOMA, TRADUCIDO) VALUES
-('POR709', 'Español', true),
-('GIT123', 'Español', true),
-('HOR234', 'Español', true);
+('POR709', 'Español Neutro', true),
+('GIT123', 'Español Latino', true),
+('HOR234', 'Español España', true);
