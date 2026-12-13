@@ -2,14 +2,11 @@ package cl.duoc.ADO.dao;
 
 import cl.duoc.ADO.model.Productos;
 
+import java.sql.SQLException;
 import java.util.List;
 
 /**
- * Operaciones de almacenamiento que utiliza la ventana.
- * <p>
- * Si una operación no puede completarse, debe lanzar PersistenciaException con un
- * mensaje que indique qué operación falló; la ventana muestra ese mensaje en el
- * área de mensajes.
+ * Interfaz que define las operaciones de acceso a datos para los productos.
  */
 public interface ProductosDAO {
 
@@ -35,4 +32,7 @@ public interface ProductosDAO {
      * Elimina el instrumento con el identificador indicado.
      */
     void eliminar(String identificador) throws PersistenciaException;
+
+
+    void cambioEstado(Productos seleccionado) throws SQLException, PersistenciaException;
 }

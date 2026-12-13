@@ -1,9 +1,9 @@
 --Insert de datos de ejemplo
 INSERT INTO EMPRESA (NOMBRE, PORCENTAJE_PRECIO) VALUES
-('Figumundo',            null),
-('Friki figuras',       null),
-('Calidad en figuras',  null),
-('Norma Editorial',     10),
+('Figumundo',           10),
+('Friki figuras',       10),
+('Calidad en figuras',  10),
+('Norma Editorial',     12),
 ('Ivrea',               15),
 ('Internacional',       20);
 

@@ -6,46 +6,44 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-/**
- * Teclado disponible para arriendo en Casa de Música Armonía.
- * <p>
- * Tarifa de arriendo: base de $12.000; si incluye soporte, se incrementa en un 15%.
- */
+
 public class Manga extends Productos implements Prestable {
 
+    /** Tipo del producto*/
     public static final String TIPO = "Manga";
+
+    /** Costo del manga base*/
     private static final double COSTO_BASE = 7000;
 
-    public String getIdioma() {
-        return idioma;
-    }
-
-    public boolean isTraducido() {
-        return traducido;
-    }
-
+    /** Lista de Idiomas Disponibles*/
     public static final List<String> IDIOMAS_DISPONIBLES = new ArrayList<>(Arrays.asList(
             "ESPAÑOL NEUTRO", "ESPAÑOL LATINO", "ESPAÑOL ESPAÑA", "INGLES", "ORIGINAL"));
+
 
     private String idioma;
     private boolean traducido;
     private double porcentajePrecio;
 
+
     public Manga(String identificador, String nombre, String empresa, String idioma, boolean traducido) {
         super(identificador, nombre, empresa);
         setIdioma(idioma);
-
         this.traducido = traducido;
     }
 
+
+    /** El porcentaje debe cumplir de ser al menos 10% pero no mas del 100%*/
     public void setPorcentajePrecio(double porcentajePrecio) {
+        //El 0.1 es el 10% y el 1 es el 100%
         if (porcentajePrecio >= 0.1 && porcentajePrecio <= 1){
             this.porcentajePrecio = porcentajePrecio;
         } else{
-            throw new IllegalArgumentException("El porcentaje no tiene sentido");
+            throw new IllegalArgumentException("El porcentaje " + porcentajePrecio+ " no tiene sentido");
         }
     }
 
+
+    /** El idioma debe estar en la lista Idioma Disponibles*/
     public void setIdioma(String idioma) {
         if(IDIOMAS_DISPONIBLES.contains(idioma.toUpperCase())){
             this.idioma = idioma.toUpperCase();
@@ -55,9 +53,21 @@ public class Manga extends Productos implements Prestable {
 
     }
 
+
+    public String getIdioma() {
+        return idioma;
+    }
+
+    public boolean isTraducido() {
+        return traducido;
+    }
+
+
+    //** EL precio se calcula en base al porcentaje y el aumento si no es traducido*/
     @Override
     public double calcularPrecio(){
-        double precio = COSTO_BASE + COSTO_BASE * porcentajePrecio;
+        //EL costo mas un aumento segun la empresa asociada
+        double precio = COSTO_BASE + (COSTO_BASE * porcentajePrecio);
 
         if (!traducido) {
             precio += 2000;
@@ -66,6 +76,8 @@ public class Manga extends Productos implements Prestable {
         return precio;
     }
 
+
+    /** El cambio de estado va en solo 1 sentido. No se puede volver a un estado anterior*/
     @Override
     public boolean cambioEstado() {
 
